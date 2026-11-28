@@ -1,0 +1,10 @@
+# Not ours to publish: the BBC disc (ATM 1984), RM manuals, and anything built from them
+*.ssd
+*.dsd
+*.imd
+*.IMD
+background/
+build/
+build-*/
+__pycache__/
+local.env

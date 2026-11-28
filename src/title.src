@@ -1,0 +1,41 @@
+# L - A Mathemagical Adventure: title screen for the RML 480Z (Extended BASIC 5.3, HRG Level 2).
+# The original BBC version is Copyright (C) ATM 1984. This loader draws the maze "L" with the
+# HRG in medium resolution (160x96, 16 colours), then loads the game (LGAME.BAS).
+REM L - A Mathemagical Adventure
+REM Copyright (C) ATM 1984
+PUT 27,"=0J",12,17
+CALL "RESOLUTION",1,4
+GOSUB @palette
+# White page; the maze is black. A blue band (text rows 5-10 from column 20; a text row is 5 pixels)
+# carries the white text.
+CALL "FILL",0,0,159,95,7
+CALL "FILL",80,40,159,71,4
+READ nr
+FOR i=1 TO nr
+READ c,x1,y1,x2,y2
+CALL "FILL",x1,y1,x2,y2,c
+NEXT i
+READ nt
+FOR i=1 TO nt
+READ tc,tr,t$
+PUT 22,32+tr,32+tc
+PRINT t$;
+NEXT i
+PUT 22,32+10,32+25
+PRINT "Loading ...";
+LOADGO "LGAME"
+
+palette:
+# Logical colours 0-7 are the teletext colours: black red green yellow blue magenta cyan white.
+FOR i=0 TO 7
+cr=0:cg=0:cb=0
+IF i=1 OR i=3 OR i=5 OR i=7 THEN cr=7
+IF i=2 OR i=3 OR i=6 OR i=7 THEN cg=7
+IF i>=4 THEN cb=3
+CALL "COLOUR",i,cr,cg,cb
+NEXT i
+RETURN
+
+# Title picture: count, then colour,x1,y1,x2,y2 rectangles.
+%include title
+%include titletext

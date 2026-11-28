@@ -1,0 +1,284 @@
+# Walkthrough as far as the chimney above the half-and-half room, then the attic jail and the
+# pig chase, SAVE and LOAD. Play it on a TEST=1 TEST_GUARD=1 build, so Drogo guards appear too.
+# Answer "no" to the information question
+N
+FOLLOW ABBOT
+N
+E
+Y
+Y
+Y
+LOOK
+W
+W
+GET TETRAHEDRON
+E
+N
+W
+GET CUBE
+E
+E
+U
+E
+E
+E
+# music room
+PLAY PIANO
+PLAY EWQEWQ
+GET BOTTLE
+GET PHIAL
+E
+E
+GET CUE
+HIT BALL
+30
+S
+W
+GET SPECTACLES
+LOOK
+DROP SPECTACLES
+W
+GET DODECAHEDRON
+E
+E
+N
+E
+U
+E
+# electrician: the lamps
+Y
+4
+2
+1
+2
+GET OAR
+W
+D
+D
+# cook
+Y
+6
+10
+10
+U
+W
+W
+W
+W
+W
+W
+D
+D
+E
+E
+# oak door: file the key
+GET BLANKS
+Y
+F
+R
+F
+R
+F
+R
+F
+R
+F
+D
+F
+U
+R
+F
+R
+F
+R
+R
+F
+D
+D
+F
+L
+F
+L
+F
+L
+L
+L
+L
+F
+L
+F
+UNLOCK
+E
+GET OCTAHEDRON
+N
+N
+N
+# the bath
+USE TETRAHEDRON
+USE CUBE
+USE ICOSAHEDRON
+USE OCTAHEDRON
+USE DODECAHEDRON
+DROP BOTTLE
+DROP PHIAL
+LOOK BATH
+NE
+# gardener: the orchard
+Y
+T
+U
+T
+D
+D
+T
+L
+L
+D
+T
+U
+U
+T
+U
+U
+T
+R
+R
+R
+R
+T
+D
+D
+T
+D
+D
+T
+SW
+LOOK BATH
+# the ape
+Y
+Y
+AWE
+OWE
+OWL
+LOOK BATH
+GET PHIAL
+GET BOTTLE
+S
+S
+S
+W
+W
+W
+W
+D
+W
+S
+W
+S
+GET LADDER
+W
+N
+N
+E
+DROP BOTTLE
+DROP PHIAL
+DROP OAR
+DROP LADDER
+MOVE CHEST
+GET BOTTLE
+GET PHIAL
+GET OAR
+GET LADDER
+D
+# maze
+N
+E
+E
+E
+S
+E
+N
+U
+# the snail (turtle)
+W
+S
+S
+W
+W
+W
+W
+W
+S
+S
+D
+ENTER
+S
+W
+W
+GET SPHERE
+W
+N
+W
+S
+U
+W
+S
+E
+E
+N
+E
+U
+E
+D
+DRINK PHIAL
+DRINK BOTTLE
+ENTER HOLE
+D
+EXIT
+UNLOCK DOOR
+S
+U
+GET HAIR
+ENTER DOOR
+LOOK JANITOR
+N
+GET CALCULATOR
+# the calculator
+11
+7-4
+*7
+-7-4
+*4
+-7-7-7-4-4
+S
+E
+SW
+# the bat
+21
+S
+GET TICKET
+READ TICKET
+N
+NW
+NW
+W
+E
+N
+# save, then the attic jail and the pig chase (see the top of the solution)
+SAVE
+Y
+U
+E
+E
+GET PIG
+Y
+U
+R
+R
+NEUMANN
+LOOK
+INVENTORY
+# back to the saved game
+LOAD
+Y
+LOOK

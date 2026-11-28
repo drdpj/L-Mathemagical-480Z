@@ -1,0 +1,1106 @@
+# L - A Mathemagical Adventure, ported from BBC BASIC (L.L, ATM 1984) to RML Extended BASIC 5.3 with
+# HRG Level 2 for the LINK 480Z. tools/rmbasic.py turns this into LGAME.BAS: lower-case names become
+# two-character variables and @labels become line numbers.
+#
+# BASIC 5 has no procedures, multi-line functions, MOD, INSTR, EVAL or random-access files, so:
+#   - every BBC PROC/FN is a GOSUB block taking its arguments in variables;
+#   - text lives in sequential files: M?.TXT (messages, 20 per file), R?.TXT (room rules, 10 per file);
+#   - pictures use HRG medium resolution (160x96, colours 0-7 = the teletext colours), drawn under
+#     the text. Scenes clear them again when you leave the room, because HRG does not scroll.
+REM L Mar'84 - LINK 480Z version
+REM Copyright (C) ATM 1984
+# BASIC 6 (with HRG level 2) leaves about 7K less memory than BASIC 5. When memory is short, reserve
+# less string space and look words up in WORDS.TXT instead of holding the vocabulary (vd=1).
+IF FRE(0)<8000 THEN @lowmem
+CLEAR 6000:vd=0:nv=40:GOTO @dims
+lowmem:
+CLEAR 2200:vd=1:nv=1
+dims:
+DIM vw$(nv),va(25),vb(25),rq$(8),rb(40),ro(40),rz(40),s(80),o(16),nt(8),g(2,7),pp(4),cv(4),ky(19),vs(20),dp(4)
+DEF FNM(a)=a-INT(a/11)*11
+DEF FNG(a)=a*15-INT(a*15/32)*32
+ON ERROR GOTO @fail
+PUT 27,"=0J",17
+CALL "RESOLUTION",1,4
+GOSUB @palette
+pic=0:rl=0
+GOSUB @words
+GOSUB @notes
+
+# ---- BBC 170: (re)start
+restart:
+GOSUB @objinit
+FOR i=0 TO 80:s(i)=0:NEXT i
+RANDOMIZE
+rn=1:rg=3+INT(RND(1)*7)+1:xt=6:yt=4:he=1:lo=0:ca=0:do$="APE":fc=0:rl=0:x9=0:go=0:xo=15:yo=1
+PUT 27,"?",0,39,0,23,"A",12,22,32,32
+CALL "CLEAR":pic=0:GOSUB @frame
+mn=1:GOSUB @msg
+info:
+k=GET():IF k<97 THEN k=k+32
+IF k<>121 AND k<>110 THEN @info
+IF k=110 THEN @begin
+mn=430:GOSUB @msg
+waitsp:
+k=GET():IF k<>32 THEN @waitsp
+begin:
+PUT 12
+
+# ---- BBC 230: enter a room
+main:
+GOSUB @erm
+sv=s(rn):GOSUB @drm
+IF s(rn)=0 THEN s(rn)=1
+after:
+IF x9>0 THEN @exits
+prompt:
+PRINT
+getline:
+GOSUB @line:a$=ln$:l=LEN(a$):IF l=0 THEN @getline
+IF s(37)<>2 THEN @parse
+GOSUB @mu:la=mv:lb=la:IF la>0 THEN @combine
+
+# ---- BBC 310: split the line into two words (or numbers / sums)
+parse:
+p=0:wa$="":wb$="":ma=1:mb=1:la=999:lb=999:su=1:lj=1
+ploop:
+p=p+1:m=ASC(MID$(a$,p,1)):st=0
+IF m>=65 AND m<=90 THEN st=4:GOTO @pon
+IF m>=40 AND m<=57 THEN st=5
+IF m=45 THEN st=3*lj
+IF m=39 THEN st=2
+IF st>0 THEN @pon
+lj=1
+IF su=1 OR su=3 THEN @pnext
+su=su+1:GOTO @pnext
+pon:
+ON su GOTO @pa1,@pa2,@pb1,@pb2
+pa1:
+su=2:IF st=4 THEN lj=0:la=1
+pa2:
+IF st>2 THEN wa$=wa$+CHR$(m)
+GOTO @pnext
+pb1:
+su=4:IF st=4 THEN lj=0:lb=1
+pb2:
+IF st>2 THEN wb$=wb$+CHR$(m)
+pnext:
+IF p<l AND su<>5 THEN @ploop
+IF LEN(wa$)=0 THEN @prompt
+IF la<>999 THEN wd$=wa$:GOSUB @word:la=wv:GOTO @wbpart
+IF o(13)>=0 THEN ma=VAL(wa$):GOTO @wbpart
+ex$=wa$:GOSUB @calc:la=cf:ma=ex:IF ev=0 THEN la=-2
+wbpart:
+IF LEN(wb$)=0 THEN lb=0:mb=ma:GOTO @undst
+IF lb<>999 THEN wd$=wb$:GOSUB @word:lb=wv:mb=ma:GOTO @undst
+IF o(13)>=0 THEN mb=VAL(wb$):GOTO @undst
+ex$=wb$:GOSUB @calc:lb=cf:mb=ex:IF ev=0 THEN lb=-2
+undst:
+IF la=-2 THEN du$=wa$:GOSUB @dontu
+IF lb=-2 THEN du$=wb$:GOSUB @dontu
+IF la=-2 OR lb=-2 THEN @prompt
+combine:
+lc=la+lb*1000
+GOTO @rules
+
+# ---- BBC 700: special actions chosen by the room rules (X codes)
+exits:
+ON x9 GOTO @x1,@x2,@x3,@x4,@x5,@x6,@x7,@x8,@x9,@x10,@x11,@x12,@x13,@x14,@x15,@x16,@x17,@x18,@x19,@x20,@x21,@x22
+x1:
+GOSUB @yesno:GOTO @rules
+x2:
+GOSUB @guard:IF gu=1 THEN @main
+GOTO @prompt
+x3:
+GOSUB @cap:GOTO @prompt
+x4:
+s(15)=0:s(13)=3:GOTO @prompt
+x5:
+GOSUB @pig:GOTO @prompt
+x6:
+GOSUB @turtle:GOTO @prompt
+x7:
+GOSUB @bat:GOTO @prompt
+x8:
+GOSUB @ho:IF hv=1 THEN @main
+GOTO @prompt
+x9:
+IF la=33 AND lo=0 THEN lo=1:s(41)=2:s(48)=2:mn=258:GOSUB @msg:GOTO @prompt
+IF la=33 AND lo=1 THEN mn=305:GOSUB @msg:GOTO @prompt
+IF la=63 AND lo=0 THEN mn=304:GOSUB @msg:GOTO @prompt
+IF la=63 AND lo=1 THEN lo=0:s(41)=1:s(48)=1:mn=258:GOSUB @msg:GOTO @prompt
+# (the BBC version falls through into the calculator display here too)
+x10:
+nq=mb:GOSUB @numstr:PRINT:PRINT "    [ ";nz$;" ]"
+ca=mb
+IF mb<>11 THEN mn=354:GOSUB @msg:GOTO @prompt
+s(50)=2:o(13)=0:mn=348:GOSUB @msg:GOTO @prompt
+x11:
+GOSUB @sp:GOTO @prompt
+x12:
+GOSUB @ape:GOTO @prompt
+x13:
+IF o(14)=-1 THEN @prompt
+GOSUB @cat:GOTO @main
+x14:
+GOSUB @orch:GOTO @prompt
+x15:
+GOSUB @cell:IF ce=1 THEN @main
+mn=425:GOSUB @msg:GOTO @quit
+x16:
+GOTO @r1030
+x17:
+GOSUB @keys:GOTO @prompt
+x18:
+GOSUB @rings:GOTO @prompt
+x19:
+IF rl=3 THEN mn=126:GOSUB @msg:GOTO @prompt
+PUT 12:rl=rl+1:sf$="P.L"+CHR$(48+rl):GOSUB @save:s(rn)=0:GOSUB @frame:GOTO @main
+x20:
+IF rl=0 THEN @prompt
+lvdown:
+PRINT:PRINT:PRINT:PRINT:PRINT
+sf$="P.L"+CHR$(48+rl):GOSUB @load:rl=rl-1:GOSUB @frame:mn=127:GOSUB @msg:GOTO @main
+x21:
+GOSUB @ch:GOTO @prompt
+x22:
+GOSUB @ck:GOTO @prompt
+
+# ---- BBC 970: try the room's rules in turn
+rules:
+nn=rr
+rloop:
+nn=nn+1:rx=nn:GOSUB @rml
+IF pk=0 AND nn<ns THEN @rloop
+IF pk=-2 THEN @main
+IF pk<>0 THEN @after
+
+# ---- BBC 1030: commands that work everywhere
+r1030:
+IF lc=5015 OR lc=15 OR lc=16 THEN mn=272:GOSUB @msg:GOTO @prompt
+IF lc=125010 AND rl>0 THEN @lvdown
+IF lc=30 THEN mn=273:GOSUB @msg:GOTO @prompt
+IF (la>0 AND la<7) OR (la>10 AND la<15) OR (lb>0 AND lb<7) OR (lb>10 AND lb<15) THEN mn=429:GOSUB @msg:GOTO @prompt
+IF la=9 OR la=10 OR lb=9 OR lb=10 THEN mn=427:GOSUB @msg:GOTO @prompt
+IF la=7 OR la=8 OR lb=7 OR lb=8 THEN mn=428:GOSUB @msg:GOTO @prompt
+IF la<>23 THEN @r1120
+IF rl>0 THEN @lvdown
+mn=426:GOSUB @msg:GOSUB @yesno:IF yn=1 THEN mn=425:GOSUB @msg:GOTO @quit
+GOTO @prompt
+r1120:
+ob=lb-89:IF ob<1 OR ob>16 THEN @r1370
+IF la<>15 THEN @r1200
+IF o(ob)<>rn THEN @r1180
+o(ob)=-1:mn=258:GOSUB @msg
+IF ob=14 THEN mn=358:GOSUB @msg
+GOTO @prompt
+r1180:
+IF o(ob)=-1 THEN mn=280:GOSUB @msg:GOTO @prompt
+IF o(ob)=-2 AND (rn=56 OR rn=57) THEN mn=117:GOSUB @msg:GOTO @prompt
+mn=274:GOSUB @msg:GOTO @prompt
+r1200:
+IF la<>16 THEN @r1260
+IF o(ob)<>-1 THEN mn=275:GOSUB @msg:GOTO @prompt
+o(ob)=rn:mn=258:GOSUB @msg
+IF ob=14 THEN mn=359:GOSUB @msg
+GOTO @prompt
+r1260:
+IF la<>57 THEN @r1330
+IF o(ob)<>-1 THEN mn=275:GOSUB @msg:GOTO @prompt
+IF ob<8 OR ob>9 THEN @r1500
+o(ob)=0:IF he=1 AND ob=8 THEN mn=269:GOSUB @msg:he=1.25:GOTO @prompt
+IF he=1 AND ob=9 THEN mn=270:GOSUB @msg:he=.6:GOTO @prompt
+IF ob=8 THEN mn=264:GOSUB @msg:he=.75:GOTO @prompt
+mn=267:GOSUB @msg:he=.75:GOTO @prompt
+r1330:
+IF la<>44 THEN @r1370
+IF ob<>12 THEN @r1500
+IF o(ob)<>-1 THEN mn=275:GOSUB @msg:GOTO @prompt
+mn=321:GOSUB @msg:GOTO @prompt
+r1370:
+IF lc=17 THEN sv=0:GOSUB @drm:GOTO @after
+IF la=17 THEN mn=300:GOSUB @msg:GOTO @prompt
+IF lc=40032 THEN mn=301:GOSUB @msg:GOTO @prompt
+IF la=28 OR la=47 OR la=39 OR la=60 OR la=61 THEN mn=216:GOSUB @msg:GOTO @prompt
+IF la<>37 THEN @r1500
+# inventory
+t2=0:ob=0
+inv:
+ob=ob+1:IF o(ob)<>-1 THEN @invn
+IF t2=0 THEN t2=1:mn=276:GOSUB @msg
+mn=430+ob:GOSUB @msg
+invn:
+IF ob<16 THEN @inv
+IF t2=0 THEN mn=277:GOSUB @msg
+GOTO @prompt
+r1500:
+IF la<>84 THEN @r1530
+IF rl>0 THEN @lvdown
+mn=266:GOSUB @msg:GOSUB @yesno:IF yn=1 THEN @restart
+mn=258:GOSUB @msg:GOTO @prompt
+r1530:
+IF lc<>83 THEN @r1550
+IF rl>0 THEN @lvdown
+mn=417:GOSUB @msg:GOSUB @yesno:IF yn=0 THEN mn=258:GOSUB @msg:GOTO @prompt
+sf$="P.U":GOSUB @save:mn=156:GOSUB @msg:lc=17:sv=1:GOSUB @drm:GOTO @after
+r1550:
+IF lc<>82 THEN @r1570
+mn=416:GOSUB @msg:GOSUB @yesno:IF yn=0 THEN mn=258:GOSUB @msg:GOTO @prompt
+sf$="P.U":GOSUB @load:do$="APE":GOSUB @frame:GOTO @main
+r1570:
+IF lc=57 THEN mn=89:GOSUB @msg:GOTO @prompt
+IF la=88 THEN mn=79:GOSUB @msg:GOTO @prompt
+IF lc=87016 AND wa$="DROP" THEN mn=76:GOSUB @msg:GOTO @prompt
+mn=424:GOSUB @msg:GOTO @prompt
+
+quit:
+PUT 27,"?",0,39,0,23,"A"
+CALL "CLEAR"
+PRINT:END
+
+fail:
+PUT 27,"?",0,39,0,23,"A"
+PRINT:PRINT "Error";ERR;"at line";ERL
+END
+
+# =====================================================================================
+# Text
+
+# PROCT: print message mn from M?.TXT. Each line of the file is a record: the message number in
+# three digits, then its text lines, each preceded by CHR$(40+length). A message may use several
+# records; the file ends with "999".
+msg:
+PRINT
+f$="M"+CHR$(65+INT(mn/20))+".TXT"
+OPEN #10,f$
+ON EOF GOTO @msgx
+msk:
+INPUT LINE #10,m$:mq=VAL(LEFT$(m$,3)):IF mq<mn THEN @msk
+IF mq>mn THEN @msgx
+mp=4:ml=LEN(m$)
+msl:
+IF mp>ml THEN @msk
+l8=ASC(MID$(m$,mp,1))-40:pr$=MID$(m$,mp+1,l8):mp=mp+1+l8:GOSUB @pr:GOTO @msl
+msgx:
+CLOSE INPUT #10:ON EOF
+RETURN
+
+# PROCPr: print pr$ (scrambled when the mirror is here)
+pr:
+IF o(10)=rn THEN @prm
+PRINT " ";pr$
+RETURN
+prm:
+PRINT " ";
+FOR i9=1 TO LEN(pr$)
+c9=ASC(MID$(pr$,i9,1)):IF c9>96 THEN c9=c9-32
+IF c9<33 THEN @prm2
+IF c9<65 THEN c9=FNG(c9-33)+65 ELSE c9=FNG(c9-65)+33
+prm2:
+PUT c9
+NEXT i9
+PRINT
+RETURN
+
+dontu:
+PRINT
+IF LEN(du$)>18 THEN pr$="I don't understand":GOSUB @pr:pr$=du$+".":GOSUB @pr:RETURN
+pr$="I don't understand "+du$+".":GOSUB @pr
+RETURN
+
+# FNLine: read a line into ln$ (upper case, at most 35 characters)
+line:
+pm$=">> ":IF o(10)=rn THEN pm$="TT "
+PRINT pm$;
+ln$="":n9=0
+lk:
+k=GET(3):IF k<>0 THEN @lk2
+IF rn=65 AND s(65)=2 THEN GOSUB @flash
+GOTO @lk
+lk2:
+IF k=127 OR k=8 THEN @ldel
+IF k=13 THEN @ldone
+IF k<32 OR k>122 THEN @lk
+IF k>96 THEN k=k-32
+IF k=61 AND rn=50 THEN @ldone
+IF k=95 THEN k=45
+IF n9>34 THEN @lk
+ln$=ln$+CHR$(k):n9=n9+1
+IF o(10)<>rn OR k<33 THEN PUT k:GOTO @lnote
+IF k<65 THEN PUT FNG(k-33)+65 ELSE PUT FNG(k-65)+33
+lnote:
+IF s(37)<>2 THEN @lk
+FOR i9=1 TO 8:IF ASC(MID$(mu$,i9,1))=k THEN PUT 27,"@",nt(i9),40,"A",7
+NEXT i9
+GOTO @lk
+ldel:
+IF n9=0 THEN @lk
+n9=n9-1:ln$=LEFT$(ln$,n9):PUT 8,32,8:GOTO @lk
+ldone:
+PRINT
+RETURN
+
+# FNY: yes or no -> yn
+yesno:
+lb=0
+yn1:
+PRINT:GOSUB @line
+k=0:IF LEN(ln$)>0 THEN k=ASC(ln$)
+IF k=78 THEN la=22:lc=22:yn=0:RETURN
+IF k=89 THEN la=21:lc=21:yn=1:RETURN
+mn=19:GOSUB @msg:GOTO @yn1
+
+# nz$ = STR$(nq) without the leading space
+numstr:
+nz$=STR$(nq):IF LEFT$(nz$,1)=" " THEN nz$=RIGHT$(nz$,LEN(nz$)-1)
+RETURN
+
+# FNNu: read a number -> nu (-1 if none)
+num:
+PRINT:GOSUB @line
+nu=-1:IF LEN(ln$)=0 THEN RETURN
+b$=""
+FOR i8=1 TO LEN(ln$):c8=ASC(MID$(ln$,i8,1)):IF c8>=45 AND c8<=57 THEN b$=b$+CHR$(c8)
+NEXT i8
+IF LEN(b$)=0 THEN RETURN
+nu=VAL(b$):RETURN
+
+# FNWord: look up wd$ -> wv (word number, or -2). vw$(va(L)..vb(L)) hold the words starting with
+# letter L, each as its number (3 digits), CHR$(40+length) and the word; with vd=1 the same lines are
+# read from WORDS.TXT instead.
+word:
+a9=ASC(wd$)-65:wv=-2:IF a9<0 OR a9>25 THEN RETURN
+lw=LEN(wd$):IF vd=1 THEN @wdisk
+g9=va(a9):IF g9=0 THEN RETURN
+wg:
+w9$=vw$(g9):GOSUB @wscan:IF wv<>-2 THEN RETURN
+g9=g9+1:IF g9<=vb(a9) THEN @wg
+RETURN
+wdisk:
+OPEN #10,"WORDS.TXT"
+ON EOF GOTO @wdx2
+wd4:
+INPUT LINE #10,m$:c9=ASC(m$)-65:IF c9<a9 THEN @wd4
+IF c9>a9 THEN @wdx2
+w9$=RIGHT$(m$,LEN(m$)-1):GOSUB @wscan:IF wv=-2 THEN @wd4
+wdx2:
+CLOSE INPUT #10:ON EOF
+RETURN
+# look for wd$ (length lw) in the packed words w9$
+wscan:
+p9=1:e9=LEN(w9$)
+wd1:
+l9=ASC(MID$(w9$,p9+3,1))-40
+IF l9<>lw THEN @wd3
+IF MID$(w9$,p9+4,l9)=wd$ THEN wv=VAL(MID$(w9$,p9,3)):RETURN
+wd3:
+p9=p9+4+l9:IF p9<e9 THEN @wd1
+RETURN
+
+# PROCMWl: load the vocabulary (lines of WORDS.TXT start with the letter their words start with)
+words:
+IF vd=1 THEN RETURN
+OPEN #10,"WORDS.TXT"
+FOR i=0 TO 25:va(i)=0:vb(i)=0:NEXT i
+nw=0:ON EOF GOTO @wdx
+wd2:
+INPUT LINE #10,m$:nw=nw+1:vw$(nw)=RIGHT$(m$,LEN(m$)-1):a9=ASC(m$)-65
+IF va(a9)=0 THEN va(a9)=nw
+vb(a9)=nw:GOTO @wd2
+wdx:
+CLOSE INPUT #10:ON EOF
+RETURN
+
+# =====================================================================================
+# Rooms
+
+# PROCERm: load the rules for room rn; clear any picture first. R?.TXT is laid out like M?.TXT,
+# one rule per item. The records are kept whole in rq$(); rule k is rz(k) characters of rq$(rb(k))
+# from ro(k). (Few long strings keep BASIC's string garbage collection quick.)
+erm:
+GOSUB @full
+f$="R"+CHR$(65+INT(rn/10))+".TXT"
+OPEN #10,f$
+ON EOF GOTO @ermx
+ns=0:nr=0
+er1:
+INPUT LINE #10,m$:mq=VAL(LEFT$(m$,3)):IF mq<rn THEN @er1
+IF mq>rn THEN @ermx
+nr=nr+1:rq$(nr)=m$:mp=4:ml=LEN(m$)
+er2:
+IF mp>ml THEN @er1
+l8=ASC(MID$(m$,mp,1))-40:ns=ns+1:rb(ns)=nr:ro(ns)=mp+1:rz(ns)=l8:mp=mp+1+l8:GOTO @er2
+ermx:
+CLOSE INPUT #10:ON EOF
+RETURN
+
+# PROCDRm: describe the room (long description if sv=0)
+drm:
+rx=2:IF sv=0 THEN rx=1
+GOSUB @rml
+yx=x9:rr=2
+drl:
+rr=rr+1:rx=rr:GOSUB @rml
+IF x9>0 THEN yx=x9
+IF pk<>-5 THEN @drl
+FOR j9=1 TO 16
+IF o(j9)=rn THEN mn=370+j9:GOSUB @msg
+NEXT j9
+x9=yx
+RETURN
+
+# PROCRmL: obey rule rx. The build stores rules as 7-character tokens: a letter and a
+# 6-character number ("E000001F000019J000002").
+rml:
+ri=rb(rx):rp=ro(rx):rn9=rp+rz(rx):ok=0:pk=0:x9=0
+rm1:
+m1=ASC(MID$(rq$(ri),rp,1)):v=VAL(MID$(rq$(ri),rp+1,6)):rp=rp+7
+IF m1<>69 AND m1<>82 AND m1<>70 AND m1<>83 AND m1<>78 THEN @rm6
+IF ok=0 THEN ok=-1
+IF m1=82 AND v=lc THEN ok=1:GOTO @rm9
+IF m1=70 AND v=la THEN ok=1:GOTO @rm9
+IF m1=83 AND v=lb THEN ok=1:GOTO @rm9
+IF m1=69 AND (v=la OR v=lb) THEN ok=1:GOTO @rm9
+IF m1=78 AND (la=999 OR lb=999) AND mb=v THEN ok=1
+GOTO @rm9
+rm6:
+IF m1=90 THEN pk=-5:RETURN
+IF m1<>72 THEN @rm7
+ov=v:GOSUB @obh:IF oh=0 THEN RETURN
+rm7:
+IF m1=87 AND v<>s(rn) THEN RETURN
+IF m1=87 OR m1=72 THEN @rm9
+IF ok<0 THEN RETURN
+IF m1=84 THEN mn=v:GOSUB @msg:pk=-1:GOTO @rm9
+IF m1=79 THEN o(v)=rn:pk=-1:GOTO @rm9
+IF m1=66 THEN o(v)=-2:pk=-1:GOTO @rm9
+IF m1=67 AND lc=17 THEN pk=-1:GOTO @rm9
+IF m1=67 THEN pk=-1:s(rn)=v:GOTO @rm9
+IF m1=74 THEN pk=-2:rn=v:RETURN
+IF m1=88 THEN pk=-1:x9=v:RETURN
+rm9:
+IF rp<rn9 THEN @rm1
+RETURN
+
+# FNObH: is object ov held? -> oh (0 = any object, 97-99 = special sets)
+obh:
+oh=0
+IF ov=97 OR ov=98 OR ov=99 THEN @obh5
+IF ov>16 THEN RETURN
+IF ov=0 THEN @obh2
+IF o(ov)=-1 THEN oh=1
+RETURN
+obh2:
+FOR k9=1 TO 16:IF o(k9)=-1 THEN oh=1
+NEXT k9
+RETURN
+obh5:
+k9=0
+obh6:
+k9=k9+1:IF o(k9)>-2 THEN RETURN
+IF k9<5 THEN @obh6
+IF ov=97 THEN oh=1:RETURN
+IF o(16)<>-1 THEN RETURN
+IF ov=98 THEN oh=1:RETURN
+obh7:
+k9=k9+1:IF o(k9)=-1 AND k9<>16 THEN RETURN
+IF k9<16 THEN @obh7
+oh=1:RETURN
+
+objinit:
+RESTORE @objdata
+FOR i=1 TO 16:READ o(i):NEXT i
+RETURN
+objdata:
+DATA 11,10,0,66,68,22,0,0,0,45,40,46,50,0,0,0
+
+# PROCSave / PROCLoad: game state to and from file sf$
+save:
+IF LOOKUP(sf$) THEN ERASE sf$
+CREATE #10,sf$
+FOR i=1 TO 80:PRINT #10,s(i):NEXT i
+FOR i=1 TO 16:PRINT #10,o(i):NEXT i
+PRINT #10,rn:PRINT #10,he:PRINT #10,lo:PRINT #10,rl
+CLOSE #10
+RETURN
+load:
+IF LOOKUP(sf$)=0 THEN RETURN
+OPEN #10,sf$
+FOR i=1 TO 80:INPUT #10,s(i):NEXT i
+FOR i=1 TO 16:INPUT #10,o(i):NEXT i
+INPUT #10,rn:INPUT #10,he:INPUT #10,lo:INPUT #10,rl
+CLOSE INPUT #10
+pk=-2:x9=0
+RETURN
+
+# =====================================================================================
+# Screen
+
+palette:
+# Logical colours 0-7 are the teletext colours: black red green yellow blue magenta cyan white.
+FOR i=0 TO 7
+cr=0:cg=0:cb=0
+IF i=1 OR i=3 OR i=5 OR i=7 THEN cr=7
+IF i=2 OR i=3 OR i=6 OR i=7 THEN cg=7
+IF i>=4 THEN cb=3
+CALL "COLOUR",i,cr,cg,cb
+NEXT i
+RETURN
+
+# A border in the colour of the current level of reality (the BBC version coloured the text).
+frame:
+fr=0:IF rl=1 THEN fr=2
+IF rl=2 THEN fr=6
+IF rl=3 THEN fr=5
+CALL "FILL",0,0,159,0,fr:CALL "FILL",0,95,159,95,fr
+CALL "FILL",0,0,0,95,fr:CALL "FILL",159,0,159,95,fr
+RETURN
+
+# Back to a full-screen text window, removing any picture.
+full:
+PUT 27,"?",0,39,0,23,"A"
+IF pic=0 THEN RETURN
+pic=0:CALL "CLEAR":GOSUB @frame
+RETURN
+
+# Start a picture: clear text and graphics, cursor to the top left.
+scene:
+PUT 27,"?",0,39,0,23,"A",12,22,32,32
+CALL "CLEAR":pic=1:GOSUB @frame
+RETURN
+
+# Text window from row wt to the bottom (BBC VDU 28,0,24,39,wt)
+win:
+PUT 27,"?",0,39,wt,23,"A",22,32+wt,32
+RETURN
+
+# =====================================================================================
+# Puzzles
+
+# FNGu: the guard asks for a square root -> gu=1 if you are sent away
+guard:
+gu=0
+IF o(14)=-1 OR o(10)=rn THEN RETURN
+IF RND(1)>=.1 THEN RETURN
+rg=FNM(rg+7):gn=rg+4:gs=gn*gn
+mn=210:GOSUB @msg
+nq=gs:GOSUB @numstr:PRINT " the number ";nz$;"."
+GOSUB @num:IF nu=gn THEN mn=211:GOSUB @msg:RETURN
+mn=212:GOSUB @msg
+GOSUB @num:IF nu=gn THEN mn=211:GOSUB @msg:RETURN
+mn=213:GOSUB @msg:rn=13:s(rn)=0:gu=1
+RETURN
+
+# PROCCap
+cap:
+rg=FNM(rg+7):gn=rg+4:gs=gn*gn
+mn=217:GOSUB @msg
+nq=gs:GOSUB @numstr:pr$="his front is the number "+nz$+".":GOSUB @pr
+GOSUB @num:IF nu=gn THEN mn=211:GOSUB @msg:RETURN
+s(rn)=1:mn=220:GOSUB @msg
+RETURN
+
+# PROCPig: the pig chase on a 5x5 grid
+pig:
+IF la<5 OR la>8 THEN @pig9
+IF la=5 AND yy<>1 THEN yy=yy-1:GOTO @pig7
+IF la=6 AND yy<>5 THEN yy=yy+1:GOTO @pig7
+IF la=7 AND xy<>1 THEN xy=xy-1:GOTO @pig7
+IF la=8 AND xy<>5 THEN xy=xy+1:GOTO @pig7
+mn=222:GOSUB @msg:RETURN
+pig7:
+IF xp=xy AND yp=yy THEN mn=208:GOSUB @msg:s(rn)=1:RETURN
+GOSUB @pigg:GOSUB @pigm:GOSUB @pigg
+RETURN
+pig9:
+xp=3:yp=1:xy=3:yy=3
+mn=207:GOSUB @msg:GOSUB @pigg:mn=221:GOSUB @msg
+GOSUB @yesno:IF yn=1 THEN mn=278:GOSUB @msg:RETURN
+GOSUB @pigm:GOSUB @pigg
+RETURN
+pigg:
+PRINT TAB(10);"_________"
+FOR y8=1 TO 5:PRINT TAB(9);
+FOR x8=1 TO 5:p8$="-":IF x8=xp AND y8=yp THEN p8$="P"
+IF x8=xy AND y8=yy THEN p8$="Y"
+PRINT " ";p8$;:NEXT x8
+PRINT:NEXT y8
+PRINT TAB(10);"_________"
+RETURN
+pigm:
+bd=0:tx=xp+1:ty=yp:GOSUB @pigt:tx=xp-1:GOSUB @pigt
+tx=xp:ty=yp+1:GOSUB @pigt:ty=yp-1:GOSUB @pigt
+mn=223:GOSUB @msg:xp=xn:yp=yn
+RETURN
+# (as in the BBC version, only the east-west distance counts)
+pigt:
+IF tx=0 OR ty=0 OR tx=6 OR ty=6 THEN RETURN
+dd=(tx-xy)^2
+IF dd>bd THEN bd=dd:xn=tx:yn=ty
+RETURN
+
+# PROCTu: the turtle
+turtle:
+tn=0:IF la>=1 AND la<=4 THEN tn=1
+IF lb>=1 AND lb<=4 THEN tn=tn+2
+IF tn=3 OR mb>1 THEN mn=249:GOSUB @msg:RETURN
+IF tn=0 THEN @tu8
+IF tn=2 THEN la=lb
+IF la=1 THEN yt=yt+1:d$="north"
+IF la=2 THEN xt=xt+1:d$="east"
+IF la=3 THEN yt=yt-1:d$="south"
+IF la=4 THEN xt=xt-1:d$="west"
+IF xt=0 AND yt=0 THEN mn=250:GOSUB @msg:s(35)=2:o(7)=-1:RETURN
+PRINT:PRINT " As you move one square to the":PRINT " ";d$;", the turtle moves two"
+PRINT " squares to the ";d$;"."
+RETURN
+tu8:
+IF la<>17 THEN xt=6:yt=4
+PRINT:PRINT " The turtle is sitting on a slab which":PRINT " is ";
+IF yt>0 THEN n7=yt:GOSUB @ss:PRINT "north";
+IF yt<0 THEN n7=-yt:GOSUB @ss:PRINT "south";
+IF yt<>0 AND xt<>0 THEN PRINT " and":PRINT " ";
+IF xt>0 THEN n7=xt:GOSUB @ss:PRINT "east";
+IF xt<0 THEN n7=-xt:GOSUB @ss:PRINT "west";
+PRINT " of you."
+RETURN
+ss:
+IF n7=1 THEN PRINT "one square to the ";:RETURN
+nq=n7:GOSUB @numstr:PRINT nz$;" squares to the ";
+RETURN
+
+# FNHo
+ho:
+hv=0:IF he<.75 THEN mn=263:GOSUB @msg:RETURN
+IF he=.75 THEN mn=268:GOSUB @msg:rn=38:hv=1:RETURN
+mn=244:GOSUB @msg
+RETURN
+
+# PROCBat: triangular numbers
+bat:
+IF mb<20 OR mb>90 THEN mn=170:GOSUB @msg:RETURN
+mn=153:GOSUB @msg:PRINT:PRINT " ";
+FOR n6=1 TO mb
+PRINT RIGHT$("  "+STR$(n6),3);
+q6=INT(SQR(8*n6+1)+.5):IF q6*q6=8*n6+1 THEN PRINT:PRINT " ";
+NEXT n6
+PRINT
+q6=INT(SQR(8*mb+1)+.5):IF q6*q6=8*mb+1 THEN mn=192:GOSUB @msg:s(rn)=2:RETURN
+mn=180:GOSUB @msg
+RETURN
+
+# PROCCalc + EVAL: the broken calculator. ex$ -> cf (994-996), ex (value), ev (1 if it worked)
+calc:
+cf=996:c$="":m3=0
+FOR n3=1 TO LEN(ex$):l3=ASC(MID$(ex$,n3,1)):IF l3=88 THEN l3=42
+IF l3=52 OR l3=55 THEN m3=0:GOTO @cal2
+IF l3<>42 AND l3<>45 THEN cf=995:GOTO @cal2
+IF m3=1 AND cf=996 THEN cf=994
+m3=1
+cal2:
+c$=c$+CHR$(l3)
+NEXT n3
+c3=ASC(c$):IF c3<48 OR c3>57 THEN nq=ca:GOSUB @numstr:c$=nz$+c$
+# evaluate c$: numbers, ( ), unary -, * / then + - ; op$ is the operator stack ("~" = negate)
+ev=0:ex=0:ep=1:el=LEN(c$):nv=0:op$=""
+eo:
+IF ep>el THEN RETURN
+e$=MID$(c$,ep,1)
+IF e$="(" THEN op$=op$+"(":ep=ep+1:GOTO @eo
+IF e$="-" THEN op$=op$+"~":ep=ep+1:GOTO @eo
+IF e$="+" THEN ep=ep+1:GOTO @eo
+n$=""
+en:
+IF ep>el THEN @en2
+e$=MID$(c$,ep,1):IF (e$>="0" AND e$<="9") OR e$="." THEN n$=n$+e$:ep=ep+1:GOTO @en
+en2:
+IF LEN(n$)=0 THEN RETURN
+nv=nv+1:IF nv>20 THEN RETURN
+vs(nv)=VAL(n$)
+eb:
+IF ep>el THEN @eend
+e$=MID$(c$,ep,1):ep=ep+1
+IF e$<>")" THEN @eb2
+ec:
+IF LEN(op$)=0 THEN RETURN
+IF RIGHT$(op$,1)="(" THEN op$=LEFT$(op$,LEN(op$)-1):GOTO @eb
+GOSUB @eap:IF ea=0 THEN RETURN
+GOTO @ec
+eb2:
+pe=0:IF e$="+" OR e$="-" THEN pe=1
+IF e$="*" OR e$="/" THEN pe=2
+IF pe=0 THEN RETURN
+ed:
+IF LEN(op$)=0 THEN @ee
+o$=RIGHT$(op$,1):pt=1:IF o$="*" OR o$="/" THEN pt=2
+IF o$="~" THEN pt=3
+IF o$="(" THEN pt=0
+IF pt<pe THEN @ee
+GOSUB @eap:IF ea=0 THEN RETURN
+GOTO @ed
+ee:
+op$=op$+e$:GOTO @eo
+eend:
+IF LEN(op$)=0 THEN @efin
+IF RIGHT$(op$,1)="(" THEN RETURN
+GOSUB @eap:IF ea=0 THEN RETURN
+GOTO @eend
+efin:
+IF nv<>1 THEN RETURN
+ex=vs(1):ev=1
+RETURN
+# apply the operator on top of op$ -> ea=0 on error
+eap:
+ea=0:o$=RIGHT$(op$,1):op$=LEFT$(op$,LEN(op$)-1)
+IF o$="~" AND nv<1 THEN RETURN
+IF o$="~" THEN vs(nv)=-vs(nv):ea=1:RETURN
+IF nv<2 THEN RETURN
+eu=vs(nv-1):ew=vs(nv):nv=nv-1
+IF o$="+" THEN vs(nv)=eu+ew
+IF o$="-" THEN vs(nv)=eu-ew
+IF o$="*" THEN vs(nv)=eu*ew
+IF o$="/" AND ew=0 THEN RETURN
+IF o$="/" THEN vs(nv)=eu/ew
+ea=1
+RETURN
+
+# PROCSp: walking the edges of a cube
+sp:
+IF la<>67 THEN @sp1
+FOR m5=0 TO 2:FOR n5=0 TO 7:g(m5,n5)=0:NEXT n5:NEXT m5
+a5=0:b5=0:cs=0:la=7
+sp1:
+IF la<>7 THEN @sp2
+IF g(a5,b5)=1 THEN mn=338:GOSUB @msg:s(52)=1:RETURN
+as=a5:bs=b5:GOTO @sp3
+sp2:
+IF g(c5,d5)=1 THEN mn=338:GOSUB @msg:s(52)=1:RETURN
+as=c5:bs=d5
+sp3:
+cs=cs+1:IF cs<24 THEN @sp4
+mn=342:GOSUB @msg
+s(52)=3:s(35)=2:s(43)=2:s(42)=2:s(50)=2:s(71)=2:s(74)=2:s(4)=4:s(75)=5:o(14)=52:o(3)=-2
+IF o(16)=0 THEN o(16)=75
+RETURN
+sp4:
+IF cs>1 THEN nq=cs:GOSUB @numstr:PRINT:pr$="OK. That makes "+nz$+" edges so far.":GOSUB @pr
+g(as,bs)=1
+pq=1:IF bs=1 OR bs=2 OR bs=4 OR bs=7 THEN pq=-1
+a5=as+pq+3:a5=a5-INT(a5/3)*3
+c5=as-pq+3:c5=c5-INT(c5/3)*3
+xa=bs:xb=2^a5:GOSUB @xor:b5=xr
+xa=bs:xb=2^c5:GOSUB @xor:d5=xr
+RETURN
+# xr = xa EOR xb, where xb is a power of two
+xor:
+xb=INT(xb+.1):xr=xa+xb
+IF INT(xa/xb)-2*INT(xa/(2*xb))=1 THEN xr=xa-xb
+RETURN
+
+# PROCApe: the word ladder from APE to OWL
+ape:
+c4=0:FOR n4=1 TO 3:IF MID$(do$,n4,1)=MID$(wa$,n4,1) THEN c4=c4+1
+NEXT n4
+IF c4<2 THEN mn=406:GOSUB @msg:do$="APE":RETURN
+IF wa$="OWL" THEN mn=408:GOSUB @msg:s(rn)=5:o(15)=12:RETURN
+mn=407:GOSUB @msg:do$=wa$
+RETURN
+
+# PROCCat
+cat:
+mn=363:GOSUB @msg
+FOR n4=1 TO 16:IF o(n4)=-1 THEN o(n4)=10
+NEXT n4
+rn=13:IF s(rn)>0 THEN s(rn)=1
+RETURN
+
+# FNCell -> ce
+cell:
+mn=359:GOSUB @msg:ce=0
+IF o(15)=-1 OR o(15)=rn THEN @cel2
+mn=366:GOSUB @msg
+FOR n4=1 TO 16:IF o(n4)=-1 OR o(n4)=rn THEN o(n4)=10
+NEXT n4
+rn=13:IF s(rn)>0 THEN s(rn)=1
+ce=1:RETURN
+cel2:
+mn=367:GOSUB @msg:GOSUB @yesno:IF yn=1 THEN mn=368:GOSUB @msg
+RETURN
+
+# PROCRi: the rings
+rings:
+mn=105:GOSUB @msg
+FOR n4=1 TO 5:IF o(n4)<>-2 THEN mn=n4+105:GOSUB @msg
+NEXT n4
+FOR n4=1 TO 5:IF o(n4)=-2 THEN mn=n4+110:GOSUB @msg
+NEXT n4
+RETURN
+
+# FNMu: the musical keys of room 37 -> mv (998 = only note keys, 997 = the tune)
+mu:
+mv=0:IF LEN(a$)<8 THEN RETURN
+is$="EWQTRRE":GOSUB @instr:IF ip>0 THEN @tune
+is$="EWQEWQ":GOSUB @instr:IF ip>0 THEN @tune
+is$="TRETRE":GOSUB @instr:IF ip>0 THEN @tune
+m4=1:FOR n4=1 TO LEN(a$):c4$=MID$(a$,n4,1):f4=0
+FOR j4=1 TO 8:IF MID$(mu$,j4,1)=c4$ THEN f4=1
+NEXT j4:IF f4=0 THEN m4=0
+NEXT n4
+IF m4=1 THEN mv=998
+RETURN
+tune:
+RESTORE @tunedata
+tu1:
+READ f4,d4
+PUT 27,"@",f4,d4*15,"A",7
+k4=GET(d4*10)
+IF d4<>13 THEN @tu1
+mv=997
+RETURN
+# ip = position of is$ in a$ (0 if absent)
+instr:
+ip=0:li=LEN(is$)
+FOR i7=1 TO LEN(a$)-li+1:IF MID$(a$,i7,li)=is$ THEN ip=i7:i7=999
+NEXT i7
+RETURN
+
+notes:
+RESTORE @notedata
+FOR i=1 TO 8:READ nt(i):NEXT i
+mu$="QWERTYUI"
+RETURN
+
+# PROCCk: the formula for the plant -> cv(1..4)
+ck:
+mn=164:GOSUB @msg
+ck0:
+n2=0
+ck1:
+n2=n2+1
+ck2:
+mn=164+n2:GOSUB @msg:GOSUB @num:cv(n2)=nu
+IF nu<0 THEN mn=168:GOSUB @msg:GOTO @ck2
+IF nu>0 AND nu<1 THEN mn=182:GOSUB @msg:GOTO @ck2
+IF nu>100 THEN mn=183:GOSUB @msg:GOTO @ck2
+IF n2<3 THEN @ck1
+cv(4)=26-.5*((cv(1)-6)^2)-.045*((cv(2)-14)^2)
+IF cv(4)>=9.1 THEN @ck5
+mn=177:GOSUB @msg:GOTO @ck6
+ck5:
+mn=169:GOSUB @msg
+v2=INT(cv(4)*100+.5):i2=INT(v2/100):r2=v2-i2*100
+nq=i2:GOSUB @numstr:pr$=nz$+".":nq=r2:GOSUB @numstr:pr$=pr$+RIGHT$("0"+nz$,2)+" cm.":GOSUB @pr
+ck6:
+IF cv(4)>=25 THEN mn=172:GOSUB @msg:o(3)=-1:s(rn)=2:RETURN
+mn=171:GOSUB @msg:GOSUB @yesno:IF yn=1 THEN @ck0
+mn=163:GOSUB @msg
+RETURN
+
+# =====================================================================================
+# Puzzles with pictures
+
+# PROCCh: four coloured lamps in a row, swapped by switches; pp(slot) = lamp in that slot
+ch:
+IF la=21 THEN @ch8
+go=go+1
+IF mb<1 OR mb>4 THEN @ch5
+ON mb GOTO @chs1,@chs2,@ch5,@chs4
+chs1:
+ih=pp(1):pp(1)=pp(2):pp(2)=ih:GOTO @ch5
+chs2:
+ih=pp(2):pp(2)=pp(3):pp(3)=pp(4):pp(4)=ih:GOTO @ch5
+chs4:
+ih=pp(3):pp(3)=pp(4):pp(4)=ih
+ch5:
+GOSUB @spot
+IF go=1 THEN mn=131:GOSUB @msg:GOTO @ch6
+nq=go:GOSUB @numstr:PRINT:pr$="That's "+nz$+" moves.":GOSUB @pr
+ch6:
+IF pp(1)<>1 OR pp(2)<>2 OR pp(3)<>3 THEN RETURN
+IF go<5 THEN s(75)=5:o(16)=rn:mn=141:GOSUB @msg:RETURN
+mn=140:IF s(rn)=2 THEN mn=143
+GOSUB @msg
+GOSUB @yesno:IF yn=0 THEN s(75)=3:mn=258:GOSUB @msg:RETURN
+s(75)=4
+RETURN
+ch8:
+GOSUB @scene
+pp(1)=4:pp(2)=3:pp(3)=2:pp(4)=1:go=0:FOR n1=1 TO 4:dp(n1)=0:NEXT n1:GOSUB @spot
+wt=10:GOSUB @win
+mn=135:GOSUB @msg
+RETURN
+# draw the lamps that have moved (text rows 2-5; each slot is 10 columns = 40 pixels); lamp k is
+# in Pk.TXT, and dp(slot) is the lamp drawn there
+spot:
+FOR n1=1 TO 4
+IF dp(n1)=pp(n1) THEN @spn
+dp(n1)=pp(n1):sx=(n1-1)*40:CALL "FILL",sx+1,46,sx+39,85,0
+pf$="P"+CHR$(48+pp(n1))+".TXT":pc=1:GOSUB @pics
+spn:
+NEXT n1
+RETURN
+
+# Draw section pc of file pf$ (lines "colour,x1,y1,x2,y2", each section ending "-1,...") shifted
+# right by sx.
+pics:
+OPEN #10,pf$:ps=1
+pi1:
+IF ps=pc THEN @pi3
+pi2:
+INPUT LINE #10,m$:IF LEFT$(m$,1)<>"-" THEN @pi2
+ps=ps+1:GOTO @pi1
+pi3:
+INPUT #10,c,x1,y1,x2,y2:IF c<0 THEN CLOSE INPUT #10:RETURN
+CALL "FILL",x1+sx,y1,x2+sx,y2,c:GOTO @pi3
+
+# PROCOr: plant nine trees in ten rows of three. or$ holds the 5x5 orchard ("1" = tree);
+# the cursor is at column xo+1 (13-21, odd) and row yo (4-8) of the text grid.
+orch:
+IF la<5 OR la>8 THEN @or5
+IF (la=5 AND yo=4) OR (la=6 AND yo=8) OR (la=7 AND xo=12) OR (la=8 AND xo=20) THEN mn=420:GOSUB @msg:RETURN
+cu=0:GOSUB @orcell
+IF la=5 THEN yo=yo-1
+IF la=6 THEN yo=yo+1
+IF la=7 THEN xo=xo-2
+IF la=8 THEN xo=xo+2
+cu=1:GOSUB @orcell
+PRINT:PRINT " O.K."
+RETURN
+or5:
+IF la<>21 THEN @or6
+GOSUB @scene:mn=296:GOSUB @msg
+or$="0000000000000000000000000"
+CALL "FILL",47,48,92,48,3:CALL "FILL",47,77,92,77,3:CALL "FILL",47,48,47,77,3:CALL "FILL",92,48,92,77,3
+FOR yo=4 TO 8:FOR xo=12 TO 20 STEP 2:cu=0:GOSUB @orcell:NEXT xo:NEXT yo
+tr=9:xo=16:yo=6:cu=1:GOSUB @orcell
+wt=10:GOSUB @win:mn=413:GOSUB @msg
+RETURN
+or6:
+ix=(xo-12)/2+1+(yo-4)*5
+IF MID$(or$,ix,1)="1" THEN t$="0":dd=-1:GOTO @or8
+IF tr=0 THEN mn=422:GOSUB @msg:RETURN
+t$="1":dd=1
+or8:
+or$=LEFT$(or$,ix-1)+t$+RIGHT$(or$,25-ix):cu=1:GOSUB @orcell
+mn=258:tr=tr-dd
+IF tr>0 THEN @or9
+RESTORE @orsol
+FOR j3=1 TO 8:READ so$:IF so$=or$ THEN s(rn)=3:o(15)=-1:mn=414
+NEXT j3
+or9:
+GOSUB @msg
+RETURN
+# draw one orchard plot (a text cell is 4x5 pixels): a green dot, or a tree with a green top and
+# a red trunk; blue behind the cursor
+orcell:
+cx=(xo+1)*4:cy=95-yo*5
+bg=0:IF cu=1 THEN bg=4
+CALL "FILL",cx-2,cy-4,cx+5,cy,bg
+ix=(xo-12)/2+1+(yo-4)*5
+IF MID$(or$,ix,1)="1" THEN @orct
+CALL "FILL",cx+1,cy-3,cx+2,cy-2,2
+RETURN
+orct:
+CALL "FILL",cx,cy-2,cx+3,cy,2:CALL "FILL",cx+1,cy-4,cx+2,cy-3,1
+RETURN
+
+# PROCKe: file a key blank to fit the four keyholes. ky(0-9) and ky(10-19) are the BBC screen
+# codes of the key cells (columns 14-23 of rows 10 and 11); xo (15-23), yo (1-3) is the file.
+keys:
+IF la<5 OR la>8 THEN @ke5
+IF (la=5 AND yo=1) OR (la=6 AND yo=3) OR (la=7 AND xo=15) OR (la=8 AND xo=23) THEN mn=420:GOSUB @msg:RETURN
+IF la=5 THEN yo=yo-1
+IF la=6 THEN yo=yo+1
+IF la=7 THEN xo=xo-1
+IF la=8 THEN xo=xo+1
+mn=258:GOSUB @msg
+RETURN
+ke5:
+IF la<>21 THEN @ke6
+xo=15:yo=1:vf=0:fi=0
+GOSUB @scene:GOSUB @kpic
+wt=13:GOSUB @win:mn=83:GOSUB @msg
+RETURN
+ke6:
+IF la<>33 AND lc<>96056 THEN @ke7
+IF vf=14 AND fi=0 THEN s(rn)=3:s(66)=2:mn=86:GOSUB @msg:RETURN
+mn=85:IF vf<14 THEN mn=84
+GOSUB @msg
+RETURN
+ke7:
+kc=xo-14
+ON yo GOTO @ky1,@ky2,@ky3
+ky1:
+ka=ky(kc):km=175:GOSUB @band:IF br<>175 THEN mn=90:GOSUB @msg:RETURN
+IF xo=22 THEN fi=fi+1 ELSE vf=vf+1
+km=240:GOSUB @band:ky(kc)=br:kr=10:GOSUB @kcell:GOTO @kfile
+ky2:
+ka=ky(kc):km=240:GOSUB @band:IF br<>240 THEN mn=90:GOSUB @msg:RETURN
+IF xo=19 THEN vf=vf+1 ELSE fi=fi+1
+km=175:GOSUB @band:ky(kc)=br:kr=10:GOSUB @kcell
+ka=ky(kc+10):km=252:GOSUB @band:ky(kc+10)=br:kr=11:GOSUB @kcell:GOTO @kfile
+ky3:
+ka=ky(kc+10):km=252:GOSUB @band:IF br<>252 THEN mn=90:GOSUB @msg:RETURN
+IF xo=15 OR xo=18 OR xo=19 OR xo=20 THEN fi=fi+1 ELSE vf=vf+1
+km=163:GOSUB @band:ky(kc+10)=br:kr=11:GOSUB @kcell
+kfile:
+FOR j2=1 TO 4:PUT 27,"@",180+INT(RND(1)*60),4,"A",7:k2=GET(5):NEXT j2
+mn=258:GOSUB @msg
+RETURN
+# br = ka AND km (bytes)
+band:
+br=0:b1=1:a1=ka:a2=km
+FOR j5=1 TO 8
+IF a1-2*INT(a1/2)=1 AND a2-2*INT(a2/2)=1 THEN br=br+b1
+a1=INT(a1/2):a2=INT(a2/2):b1=b1*2
+NEXT j5
+RETURN
+# draw key cell kc (0-9) of row kr (10 or 11) from its code: yellow sixels on black
+# (a text cell is 4x5 pixels; its sixel rows are 2, 1 and 2 pixels tall)
+kcell:
+cx=(kc+14)*4:cy=95-kr*5:kv=ky(kc):IF kr=11 THEN kv=ky(kc+10)
+CALL "FILL",cx,cy-4,cx+3,cy,0
+kb=kv:IF kb>=128 THEN kb=kb-128
+kb=kb-32:IF kb<0 THEN RETURN
+IF kb-2*INT(kb/2)=1 THEN CALL "FILL",cx,cy-1,cx+1,cy,3
+kb=INT(kb/2):IF kb-2*INT(kb/2)=1 THEN CALL "FILL",cx+2,cy-1,cx+3,cy,3
+kb=INT(kb/2):IF kb-2*INT(kb/2)=1 THEN CALL "FILL",cx,cy-2,cx+1,cy-2,3
+kb=INT(kb/2):IF kb-2*INT(kb/2)=1 THEN CALL "FILL",cx+2,cy-2,cx+3,cy-2,3
+kb=INT(kb/2):IF kb-2*INT(kb/2)=1 THEN CALL "FILL",cx,cy-4,cx+1,cy-3,3
+kb=INT(kb/4):IF kb-2*INT(kb/2)=1 THEN CALL "FILL",cx+2,cy-4,cx+3,cy-3,3
+RETURN
+# the keyhole plate (PICS.TXT section 1), its labels (section 2) and the key blank
+kpic:
+sx=0:pf$="PICS.TXT":pc=1:GOSUB @pics
+OPEN #10,"PICS.TXT"
+kp1:
+INPUT LINE #10,m$:IF LEFT$(m$,1)<>"-" THEN @kp1
+kp2:
+INPUT #10,tc,tw,t$:IF tc>=0 THEN PUT 22,32+tw,32+tc:PRINT t$;:GOTO @kp2
+CLOSE INPUT #10
+RESTORE @keycodes
+FOR j1=0 TO 19:READ ky(j1):NEXT j1
+FOR kc=0 TO 9:kr=10:GOSUB @kcell:kr=11:GOSUB @kcell:NEXT kc
+RETURN
+# PROCFl: while you type in room 65, flash where the file is
+flash:
+fc=fc+1:IF fc<4 THEN RETURN
+fc=0:kx=xo*4
+IF yo=1 THEN ka=43:kb=45
+IF yo=2 THEN ka=39:kb=42
+IF yo=3 THEN ka=36:kb=38
+CALL "FILL",kx,ka,kx+3,kb,-3
+FOR j6=1 TO 20:NEXT j6
+CALL "FILL",kx,ka,kx+3,kb,-3
+RETURN
+
+# =====================================================================================
+# Data (generated from the BBC disc by tools/build.py; the pictures are in PICS.TXT)
+notedata:
+%include notes
+tunedata:
+%include tune
+orsol:
+%include orchard
+keycodes:
+%include keycodes
