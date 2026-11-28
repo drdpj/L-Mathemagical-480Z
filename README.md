@@ -30,6 +30,8 @@ ATM no longer sell L, and point to a free copy on bbcmicro.co.uk:
 it needs (program, text, vocabulary and pictures) from that disc image
 (`Disc999-LAMathemagicalAdventure.ssd`), so none of it is in this repository.
 
+Response times for each BASIC version and for the silicon disc are in [BENCHMARKS.md](BENCHMARKS.md).
+
 ## Building
 
 ```
