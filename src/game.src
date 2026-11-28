@@ -14,7 +14,7 @@ REM Copyright (C) ATM 1984
 IF FRE(0)<8000 THEN @lowmem
 CLEAR 6000:vd=0:nv=40:GOTO @dims
 lowmem:
-CLEAR 2200:vd=1:nv=1
+CLEAR 1600:vd=1:nv=1
 dims:
 DIM vw$(nv),va(25),vb(25),rq$(8),rb(40),ro(40),rz(40),s(80),o(16),nt(8),g(2,7),pp(4),cv(4),ky(19),vs(20),dp(4)
 DEF FNM(a)=a-INT(a/11)*11

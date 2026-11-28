@@ -7,7 +7,7 @@ graphics board**. It is all BASIC: no machine code.
 - Extended BASIC 5.3G with HRG Level 2 (`BASICSG2.COM`): plays the whole game (tested in MAME).
 - Extended BASIC 6.3B with HRG Level 2 (`BASIC.COM` on the CP/M 2.2F system disc): about 7K less
   memory is left, so the game notices and looks words up on disc instead of holding the vocabulary;
-  commands take a little longer. Run it with `BASIC L`.
+  commands take a little longer. Also plays the whole game (tested in MAME). Run it with `BASIC L`.
 
 To play, boot the disc and type
 

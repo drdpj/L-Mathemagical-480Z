@@ -59,6 +59,7 @@ end
 queue[1] = { 2.0, "b" }
 enqueue(os.getenv("L_BOOT") .. "\n", boot_at, 0.3)
 
+local stall_next, last_prompt = 0, 0
 local mark, last_idle, idle_since, ci, wait_until = nil, -1, nil, 1, 0
 local held, release_at, shift_held, pending, press_at = nil, 0, false, nil, 0
 local function press(ch)
@@ -127,11 +128,19 @@ pt_frame = emu.add_machine_frame_notifier(function()
   end
   if not mark then return end
   -- idle = the input loop has read the marker within the last 0.25 s, continuously for 0.6 s
+  -- no prompt for a long time: dump the screen every 5 minutes so a crash or hang can be seen
+  if t - last_prompt > 120 and t > stall_next then
+    stall_next = t + 300
+    log:write(string.format("==== %.1f s, STALLED before command %d\n", t, ci))
+    log:write(table.concat(screen(), "\n") .. "\n")
+    log:flush()
+  end
   local idle = (t - last_idle) < 0.25
   if not idle then idle_since = nil; return end
   idle_since = idle_since or t
   if t < wait_until or t - idle_since < 0.6 then return end
   local rows = screen()
+  last_prompt = t
   log:write(string.format("==== %.1f s, before command %d: %s\n", t, ci, cmds[ci] or "(end)"))
   log:write(table.concat(rows, "\n") .. "\n")
   log:flush()
