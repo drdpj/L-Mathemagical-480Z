@@ -129,7 +129,7 @@ pt_frame = emu.add_machine_frame_notifier(function()
   if not mark then return end
   -- idle = the input loop has read the marker within the last 0.25 s, continuously for 0.6 s
   -- no prompt for a long time: dump the screen every 5 minutes so a crash or hang can be seen
-  if t - last_prompt > 120 and t > stall_next then
+  if last_prompt > 0 and t - last_prompt > 120 and t > stall_next then
     stall_next = t + 300
     log:write(string.format("==== %.1f s, STALLED before command %d\n", t, ci))
     log:write(table.concat(screen(), "\n") .. "\n")

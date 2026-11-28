@@ -17,6 +17,12 @@ A>BASICSG2 L
 
 `L.BAS` draws the title (the maze "L") with the HRG and then loads the game, `LGAME.BAS`.
 
+On a 128K 480Z, type `BASICSG2 L128` (or `BASIC L128`) instead. It copies the data files to the
+silicon disc (drive M:) and leaves a flag file, `SD.FLG`, on A:, then runs `L`. When the game starts it
+sees the flag, deletes it and reads its messages, rooms, words and pictures from M:, which is several
+times faster than the floppy. Saved games still go to A:. Only run `L128` on a machine that has a
+silicon disc: BASIC hangs if it looks for a file on a drive that is not there.
+
 ## Getting the BBC disc
 
 ATM no longer sell L, and point to a free copy on bbcmicro.co.uk:
@@ -42,6 +48,7 @@ generated from the BBC disc:
 |---|---|
 | `L.BAS` | the title page (from `$.L`) |
 | `LGAME.BAS` | the game (from `L.L`), preprocessed from `src/game.src` |
+| `L128.BAS` | 128K start-up: copies the data files to the silicon disc, from `src/l128.src` |
 | `MA.TXT`-`MW.TXT` | the messages (`L.ONE`), 20 message numbers per file |
 | `RA.TXT`-`RI.TXT` | the room rules (`L.THREE`), 10 rooms per file |
 | `WORDS.TXT` | the vocabulary (`L.FOUR`) |

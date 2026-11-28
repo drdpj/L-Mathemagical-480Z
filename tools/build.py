@@ -7,7 +7,7 @@ usage: build.py SSD SYSDISK BASICDISK OUTDIR
   SYSDISK    an RM CP/M 2.2F system disc image (copied, never changed)
   BASICDISK  a disc holding BASICSG2.COM (Extended BASIC 5.3G + HRG Level 2)
 
-Writes into OUTDIR: the data files, L.BAS and LGAME.BAS, and l-480z.imd.
+Writes into OUTDIR: the data files, L.BAS, LGAME.BAS and L128.BAS, and l-480z.imd.
 """
 import os
 import re
@@ -263,7 +263,11 @@ def main():
         pairs += [beep(tune[i]), tune[i + 1]]
     gen['tune'] = data_lines(pairs, 16)
 
-    for name, src in (('L', 'title.src'), ('LGAME', 'game.src')):
+    # L128 copies these to the silicon disc of a 128K machine
+    gen['datafiles'] = ['DATA ' + ','.join(f'"{p.name}"' for p in sorted(out.glob('*.TXT'))[i:i + 8])
+                        for i in range(0, len(list(out.glob('*.TXT'))), 8)]
+
+    for name, src in (('L', 'title.src'), ('LGAME', 'game.src'), ('L128', 'l128.src')):
         text = []
         body = (HERE.parent / 'src' / src).read_text()
         if os.environ.get('TEST') == '1' and src == 'game.src':
@@ -273,7 +277,7 @@ def main():
             for a, b in guard + [
                          ('k=GET(3):IF k<>0 THEN @lk2', 'k=GET(3):zz$="@@IDLE@@":IF k<>0 THEN @lk2'),
                          ('info:\nk=GET():', 'info:\nk=GET(3):zz$="@@IDLE@@":IF k=0 THEN @info\n'),
-                         ('mn=1:GOSUB @msg\n', 'mn=1:GOSUB @msg\nPRINT "MEM";FRE(0);"VD";vd\n')]:
+                         ('mn=1:GOSUB @msg\n', 'mn=1:GOSUB @msg\nPRINT "MEM";FRE(0);"VD";vd;"DV ";dv$\n')]:
                 assert a in body, a
                 body = body.replace(a, b)
         for line in body.splitlines():
@@ -298,7 +302,7 @@ def main():
     tmp = out / 'basic'
     tmp.mkdir(exist_ok=True)
     subprocess.run(['cpmdw', '-q', 'get', '--replace', basicdisk, '0:BASICSG2.COM', str(tmp)], check=True)
-    put = sorted(str(p) for p in out.glob('*.TXT')) + [str(out / 'L.BAS'), str(out / 'LGAME.BAS')]
+    put = sorted(str(p) for p in out.glob('*.TXT')) + [str(out / f'{n}.BAS') for n in ('L', 'LGAME', 'L128')]
     put.append(str(next(tmp.iterdir())))
     subprocess.run(['cpmdw', '-q', 'put', str(img)] + put + ['0:'], check=True)
     print(subprocess.run(['cpmdw', 'ls', str(img)], capture_output=True, text=True).stdout.splitlines()[0])

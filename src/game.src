@@ -19,6 +19,8 @@ dims:
 DIM vw$(nv),va(25),vb(25),rq$(8),rb(40),ro(40),rz(40),s(80),o(16),nt(8),g(2,7),pp(4),cv(4),ky(19),vs(20),dp(4)
 DEF FNM(a)=a-INT(a/11)*11
 DEF FNG(a)=a*15-INT(a*15/32)*32
+# L128 copies the data files to the silicon disc and leaves SD.FLG on A: for one run
+dv$="":IF LOOKUP("SD.FLG") THEN dv$="M:":ERASE "SD.FLG"
 ON ERROR GOTO @fail
 PUT 27,"=0J",17
 CALL "RESOLUTION",1,4
@@ -271,7 +273,7 @@ END
 # records; the file ends with "999".
 msg:
 PRINT
-f$="M"+CHR$(65+INT(mn/20))+".TXT"
+f$=dv$+"M"+CHR$(65+INT(mn/20))+".TXT"
 OPEN #10,f$
 ON EOF GOTO @msgx
 msk:
@@ -377,7 +379,7 @@ w9$=vw$(g9):GOSUB @wscan:IF wv<>-2 THEN RETURN
 g9=g9+1:IF g9<=vb(a9) THEN @wg
 RETURN
 wdisk:
-OPEN #10,"WORDS.TXT"
+OPEN #10,dv$+"WORDS.TXT"
 ON EOF GOTO @wdx2
 wd4:
 INPUT LINE #10,m$:c9=ASC(m$)-65:IF c9<a9 THEN @wd4
@@ -400,7 +402,7 @@ RETURN
 # PROCMWl: load the vocabulary (lines of WORDS.TXT start with the letter their words start with)
 words:
 IF vd=1 THEN RETURN
-OPEN #10,"WORDS.TXT"
+OPEN #10,dv$+"WORDS.TXT"
 FOR i=0 TO 25:va(i)=0:vb(i)=0:NEXT i
 nw=0:ON EOF GOTO @wdx
 wd2:
@@ -419,7 +421,7 @@ RETURN
 # from ro(k). (Few long strings keep BASIC's string garbage collection quick.)
 erm:
 GOSUB @full
-f$="R"+CHR$(65+INT(rn/10))+".TXT"
+f$=dv$+"R"+CHR$(65+INT(rn/10))+".TXT"
 OPEN #10,f$
 ON EOF GOTO @ermx
 ns=0:nr=0
@@ -935,7 +937,7 @@ spot:
 FOR n1=1 TO 4
 IF dp(n1)=pp(n1) THEN @spn
 dp(n1)=pp(n1):sx=(n1-1)*40:CALL "FILL",sx+1,46,sx+39,85,0
-pf$="P"+CHR$(48+pp(n1))+".TXT":pc=1:GOSUB @pics
+pf$=dv$+"P"+CHR$(48+pp(n1))+".TXT":pc=1:GOSUB @pics
 spn:
 NEXT n1
 RETURN
@@ -1071,8 +1073,8 @@ kb=INT(kb/4):IF kb-2*INT(kb/2)=1 THEN CALL "FILL",cx+2,cy-4,cx+3,cy-3,3
 RETURN
 # the keyhole plate (PICS.TXT section 1), its labels (section 2) and the key blank
 kpic:
-sx=0:pf$="PICS.TXT":pc=1:GOSUB @pics
-OPEN #10,"PICS.TXT"
+sx=0:pf$=dv$+"PICS.TXT":pc=1:GOSUB @pics
+OPEN #10,pf$
 kp1:
 INPUT LINE #10,m$:IF LEFT$(m$,1)<>"-" THEN @kp1
 kp2:

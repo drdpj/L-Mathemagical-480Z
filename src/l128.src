@@ -1,0 +1,38 @@
+# L - A Mathemagical Adventure: start-up for a 128K 480Z. Copies the data files to the silicon disc
+# (drive M:), leaves the flag SD.FLG on A: so that LGAME reads them from M:, then runs the title (L).
+# Only run this on a machine with a silicon disc: BASIC hangs looking up a file on a missing drive.
+REM L - A Mathemagical Adventure (128K start-up)
+REM Copyright (C) ATM 1984
+CLEAR 400
+PUT 27,"=0J",12,17
+PRINT "L - A Mathemagical Adventure"
+PRINT
+PRINT "Copying the data files to the"
+PRINT "silicon disc (M:) ..."
+PRINT
+nf:
+READ f$
+IF f$="*" THEN @flag
+PRINT f$;" ";
+g$="M:"+f$
+IF LOOKUP(g$) THEN ERASE g$
+OPEN #10,f$
+CREATE #10,g$
+ON EOF GOTO @eof
+cp:
+INPUT LINE #10,a$
+# PUT writes the line as it is (PRINT would wrap long lines at the output width)
+PUT #10,a$,13,10
+GOTO @cp
+eof:
+CLOSE INPUT #10:ON EOF
+CLOSE #10
+GOTO @nf
+flag:
+IF LOOKUP("SD.FLG") THEN ERASE "SD.FLG"
+CREATE #10,"SD.FLG"
+PUT #10,"M",13,10
+CLOSE #10
+LOADGO "L"
+%include datafiles
+DATA "*"
