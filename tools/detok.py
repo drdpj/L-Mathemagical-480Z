@@ -1,0 +1,53 @@
+#!/usr/bin/env python3
+"""Detokenise an Acorn BBC BASIC (6502, BASIC II) program to text."""
+import sys
+
+TOK = {0x80:'AND',0x81:'DIV',0x82:'EOR',0x83:'MOD',0x84:'OR',0x85:'ERROR',0x86:'LINE',0x87:'OFF',0x88:'STEP',
+0x89:'SPC',0x8A:'TAB(',0x8B:'ELSE',0x8C:'THEN',0x8E:'OPENIN',0x8F:'PTR',0x90:'PAGE',0x91:'TIME',0x92:'LOMEM',
+0x93:'HIMEM',0x94:'ABS',0x95:'ACS',0x96:'ADVAL',0x97:'ASC',0x98:'ASN',0x99:'ATN',0x9A:'BGET',0x9B:'COS',
+0x9C:'COUNT',0x9D:'DEG',0x9E:'ERL',0x9F:'ERR',0xA0:'EVAL',0xA1:'EXP',0xA2:'EXT',0xA3:'FALSE',0xA4:'FN',
+0xA5:'GET',0xA6:'INKEY',0xA7:'INSTR(',0xA8:'INT',0xA9:'LEN',0xAA:'LN',0xAB:'LOG',0xAC:'NOT',0xAD:'OPENUP',
+0xAE:'OPENOUT',0xAF:'PI',0xB0:'POINT(',0xB1:'POS',0xB2:'RAD',0xB3:'RND',0xB4:'SGN',0xB5:'SIN',0xB6:'SQR',
+0xB7:'TAN',0xB8:'TO',0xB9:'TRUE',0xBA:'USR',0xBB:'VAL',0xBC:'VPOS',0xBD:'CHR$',0xBE:'GET$',0xBF:'INKEY$',
+0xC0:'LEFT$(',0xC1:'MID$(',0xC2:'RIGHT$(',0xC3:'STR$',0xC4:'STRING$(',0xC5:'EOF',0xC6:'AUTO',0xC7:'DELETE',
+0xC8:'LOAD',0xC9:'LIST',0xCA:'NEW',0xCB:'OLD',0xCC:'RENUMBER',0xCD:'SAVE',0xCF:'PTR',0xD0:'PAGE',0xD1:'TIME',
+0xD2:'LOMEM',0xD3:'HIMEM',0xD4:'SOUND',0xD5:'BPUT',0xD6:'CALL',0xD7:'CHAIN',0xD8:'CLEAR',0xD9:'CLOSE',
+0xDA:'CLG',0xDB:'CLS',0xDC:'DATA',0xDD:'DEF',0xDE:'DIM',0xDF:'DRAW',0xE0:'END',0xE1:'ENDPROC',0xE2:'ENVELOPE',
+0xE3:'FOR',0xE4:'GOSUB',0xE5:'GOTO',0xE6:'GCOL',0xE7:'IF',0xE8:'INPUT',0xE9:'LET',0xEA:'LOCAL',0xEB:'MODE',
+0xEC:'MOVE',0xED:'NEXT',0xEE:'ON',0xEF:'VDU',0xF0:'PLOT',0xF1:'PRINT',0xF2:'PROC',0xF3:'READ',0xF4:'REM',
+0xF5:'REPEAT',0xF6:'REPORT',0xF7:'RESTORE',0xF8:'RETURN',0xF9:'RUN',0xFA:'STOP',0xFB:'COLOUR',0xFC:'TRACE',
+0xFD:'UNTIL',0xFE:'WIDTH',0xFF:'OSCLI'}
+
+def lines(d):
+    p = 0
+    while d[p] == 13 and d[p + 1] != 0xFF:
+        n, l = d[p + 1] << 8 | d[p + 2], d[p + 3]
+        yield n, d[p + 4:p + l]
+        p += l
+
+def detok(b):
+    out, i, q = [], 0, False
+    while i < len(b):
+        c = b[i]
+        if c == 34:
+            q = not q
+        if not q and c == 0x8D:
+            b1, b2, b3 = b[i + 1:i + 4]
+            lo = (b2 & 0x3F) | (((b1 << 2) & 0xC0) ^ 0x40)
+            hi = (b3 & 0x3F) | (((b1 << 4) & 0xC0) ^ 0x40)
+            out.append(str(lo | hi << 8)); i += 4; continue
+        if not q and c >= 0x80:
+            out.append(TOK[c])
+            if c == 0xF4:   # REM: rest raw
+                out.append(''.join(chr(x) if 32 <= x < 127 else '\\x%02x' % x for x in b[i + 1:])); break
+        elif 32 <= c < 127:
+            out.append(chr(c))
+        else:
+            out.append('\\x%02x' % c)
+        i += 1
+    return ''.join(out)
+
+if __name__ == '__main__':
+    d = open(sys.argv[1], 'rb').read()
+    for n, b in lines(d):
+        print(n, detok(b))

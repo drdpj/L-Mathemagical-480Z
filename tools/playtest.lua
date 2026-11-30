@@ -76,9 +76,17 @@ local function press(ch)
   end
 end
 
+-- L_MARKS="lo-hi" (hex): only use marker copies in that range. BBC BASIC copies strings through its
+-- string accumulator (ACCS), so a copy found there is read by every string operation, not just the
+-- input loop; give the program's address range (PAGE to TOP) instead.
+local mark_lo, mark_hi = 0x0100, 0xF000
+do
+  local lo, hi = string.match(os.getenv("L_MARKS") or "", "(%x+)-(%x+)")
+  if lo then mark_lo, mark_hi = tonumber(lo, 16), tonumber(hi, 16) end
+end
 local function find_marks()
   local pat, found = "@@IDLE@@", {}
-  for a = 0x0100, 0xF000 do
+  for a = mark_lo, mark_hi do
     if prog:read_u8(a) == 64 and prog:read_u8(a + 1) == 64 and prog:read_u8(a + 2) == 73 then
       local ok = true
       for i = 1, #pat do
@@ -149,7 +157,7 @@ pt_frame = emu.add_machine_frame_notifier(function()
   -- (the challenge ends "...the number N.", then a blank line and the ">>" prompt)
   local last = 24
   while last > 1 and rows[last] == "" do last = last - 1 end
-  local sq = last > 2 and rows[last]:match("^>>%s*$") and rows[last - 2]:match("the number (%d+)%.$")
+  local sq = last > 2 and rows[last]:match("^%s*>>%s*$") and rows[last - 2]:match("the number (%d+)%.$")
   if sq then
     local r = math.floor(math.sqrt(tonumber(sq)) + 0.5)
     if r * r == tonumber(sq) and last_sq_t ~= t then

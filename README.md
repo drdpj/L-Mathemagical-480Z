@@ -8,6 +8,9 @@ graphics board**. It is all BASIC: no machine code.
 - Extended BASIC 6.3B with HRG Level 2 (`BASIC.COM` on the CP/M 2.2F system disc): about 7K less
   memory is left, so the game notices and looks words up on disc instead of holding the vocabulary;
   commands take a little longer. Also plays the whole game (tested in MAME). Run it with `BASIC L`.
+- BBC BASIC (Z80) for the 480Z ([RML-BBCBASIC](https://github.com/drdpj/RML-BBCBASIC)): ATM's own program
+  with full-colour MODE 10 pictures, on a 128K or 256K 480Z. See
+  [BBC BASIC edition](#bbc-basic-edition-mode-10-full-colour).
 
 To play, boot the disc and type
 
@@ -121,6 +124,47 @@ that guards appear as well.
 
 `tools/mame480z.py` and `tools/playtest.py` find MAME through `RM480Z_MAME` and its ROMs through
 `RM480Z_ROMS`, from the environment or a `local.env` file (KEY=value lines).
+
+## BBC BASIC edition (MODE 10, full colour)
+
+There is also an edition for the 480Z version of R. T. Russell's BBC BASIC (Z80),
+[RML-BBCBASIC](https://github.com/drdpj/RML-BBCBASIC). It runs ATM's own program, with the Mode 7
+parts rewritten for the 480Z's **MODE 10** (40 columns of text over 160x96 graphics in 16 colours),
+so the pictures are in full colour rather than MODE 7's four at a time.
+
+```
+python3 tools/build_bbc.py Disc999-LAMathemagicalAdventure.ssd SYSDISK ../RML-BBCBASIC build-bbc
+```
+
+This writes `build-bbc/l-bbc-480z.imd`: the system disc cut down to PIP and STAT, with
+`BBCBASIC.COM`, `L.BBC` (the title page), `LGAME.BBC` and the data files. To play, type `BBCBASIC L`.
+It needs the full `BBCBASIC.COM`, so a 128K or 256K 480Z: the game and its data do not fit in the lite
+build's 23K. Use RML-BBCBASIC from commit `ececaa2` or later, which fixes three bugs the game found:
+`VDU 28` moving the cursor, keys typed during output being lost, and a hang when a file is read while a
+note plays.
+
+- `src/bbc/lgame.txt` is `L.L` detokenised by `tools/detok.py`, then changed: MODE 10 instead of
+  MODE 7, CP/M file names, 24 text rows, and pictures drawn with `PLOT 101` rectangles under the text
+  (the four lamps, the keyhole plate and key blank, the orchard, and a border in the colour of each
+  level of reality, which the BBC showed by colouring the text). The 480Z's text is always white.
+  The BBC's key-release loop in the input routine is gone: on the 480Z it swallowed other keys.
+- The data files are rewritten in Z80 BBC BASIC's `PRINT#` format, which is not the BBC Micro's:
+  strings end in CR, numbers are 4 bytes and an exponent. `LONE.DAT`, `LTHREE.DAT`, `LFOUR.DAT`
+  and `LFIVE.DAT` are `L.ONE`, `L.THREE`, `L.FOUR` and `L.FIVE`; the game still finds messages
+  and rooms with `PTR#`. `LPICS.DAT` holds the pictures as bytes for `BGET#`.
+- There is no tokeniser outside BBC BASIC, so the build types the programs into BBC BASIC in MAME
+  with `*EXEC` and saves them (about 4 minutes).
+
+Test it with `TEST=1` (as above) and
+
+```
+python3 tools/playtest.py build-bbc-test/l-bbc-480z.imd test/walkthrough.txt out --boot "BBCBASIC L" --marks 5F00-A200
+```
+
+`--marks` limits the harness to the markers in the program itself: BBC BASIC copies every string
+through its string accumulator, so a copy of the marker there would look like the input loop.
+The whole walkthrough plays to the end. Commands answer in about half the time of the Extended
+BASIC version: see [BENCHMARKS.md](BENCHMARKS.md).
 
 ## References
 

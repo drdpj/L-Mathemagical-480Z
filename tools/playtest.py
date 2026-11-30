@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Play L in MAME from a command script (see playtest.lua). Needs a TEST=1 build.
 
-usage: playtest.py IMAGE SCRIPT OUTDIR [--boot "BASICSG2 LGAME"] [--seconds N] [--snap]
+usage: playtest.py IMAGE SCRIPT OUTDIR [--boot "BASICSG2 LGAME"] [--seconds N] [--snap] [--marks LO-HI]
 Writes OUTDIR/transcript.txt.
 """
 import argparse, os, shutil, subprocess
@@ -25,6 +25,7 @@ ap.add_argument("image"); ap.add_argument("script"); ap.add_argument("outdir")
 ap.add_argument("--boot", default="BASICSG2 LGAME")
 ap.add_argument("--seconds", type=float, default=3600)
 ap.add_argument("--snap", action="store_true")
+ap.add_argument("--marks", help="hex address range lo-hi holding the program's idle markers")
 a = ap.parse_args()
 out = Path(a.outdir)
 if out.exists():
@@ -34,6 +35,8 @@ img = out / "a.imd"
 shutil.copyfile(a.image, img); img.chmod(0o644)
 env = dict(os.environ, L_BOOT=a.boot, L_SCRIPT=str(Path(a.script).resolve()), L_LOG=str((out / "transcript.txt").resolve()),
            SDL_VIDEODRIVER="dummy", SDL_AUDIODRIVER="dummy")
+if a.marks:
+    env["L_MARKS"] = a.marks
 if a.snap:
     env["L_SNAP"] = "1"
 r = subprocess.run([MAME, "rm480z", "-rompath", ROMS, "-flop1", str(img.resolve()), "-autoboot_script",

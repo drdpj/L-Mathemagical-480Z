@@ -20,9 +20,14 @@ configurations can be compared fairly.
 | BASIC 5.3G (`BASICSG2 L`), files on A: | 4137 bytes | 50 s | 5.8 s | 5.4 s | 9.2 s | 51 s | 1715 s |
 | BASIC 6.3B (`BASIC L`), files on A:, words on disc | 1621 bytes | 50 s | 8.7 s | 8.4 s | 12.8 s | 52 s | 2593 s |
 | BASIC 5.3G from the silicon disc (`BASICSG2 L128`) | 4137 bytes | 152 s | 4.3 s | 3.7 s | 6.9 s | 48 s | 1284 s |
+| BBC BASIC (Z80), RML-BBCBASIC `ececaa2` (`BBCBASIC L`), files on A:³ | not measured | about 41 s | 3.1 s | 2.6 s | 5.4 s | 22 s | 936 s |
 
 ¹ `FRE(0)` after the arrays are set up, printed by the test build (`MEM`).
 ² From typing the command at the CP/M prompt. For L128 this includes copying 38 files to M:.
+³ The BBC BASIC edition (MODE 10 graphics), measured 2026-11-30 with `--marks 5F00-A200`. First prompt
+  timed from the Return after `BBCBASIC L`. Its slowest command is also `PLAY EWQEWQ`. It finds
+  messages and rooms with `PTR#` in single files, as ATM's original does, and BBC BASIC has no
+  string garbage collection to slow it down.
 
 - The slowest command in every configuration is `PLAY EWQEWQ` (about 50 s). It plays the whole tune
   (19 s of timed notes) and then moves the story on.
