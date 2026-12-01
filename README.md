@@ -103,6 +103,18 @@ rectangles. A 480Z text row is 5 MR pixels tall (the HRG has 192 lines, the text
 Sound is the 480Z beeper (`ESC @ freq,duration A`, then `CTRL/G`): the musical keys in the music
 room, the tune, and the noise of the file.
 
+## A map of the game
+
+```
+python3 tools/map.py Disc999-LAMathemagicalAdventure.ssd L-map.png
+```
+
+draws a map of all 78 rooms (a PNG about 4000 x 1600) from ATM's room rules in `L.THREE`: an exit is a
+rule with a direction word and a jump to another room, drawn dashed when it only opens once something
+has happened. The rooms are placed by hand on a compass grid in five areas (ground floor and garden,
+upper floor, domed wing, cellars, attic). Tags with room numbers join the areas, and the rooms with
+puzzles or characters are marked. It needs pycairo.
+
 ## Testing in MAME
 
 ```
